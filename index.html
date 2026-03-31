@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MosqueMap — Find Mosques Near You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕌</text></svg>">
+  <link rel="manifest" href="manifest.json">
+
+</head>
+<body>
+<div class="app-frame">
+  <div class="status-bar">
+    <span id="status-time">9:41</span>
+    <div style="display:flex;gap:6px;align-items:center"><span>📶</span><span>🔋</span></div>
+  </div>
+
+  <!-- ══ LOGIN SCREEN ══ -->
+  <div class="screen active" id="screen-login">
+    <div class="auth-hero">
+      <div class="auth-hero-overlay"></div>
+      <div class="auth-hero-content">
+        <div class="auth-logo">🕌</div>
+        <h1 class="auth-title">MosqueMap</h1>
+        <p class="auth-subtitle">Find mosques across Nigeria & West Africa</p>
+      </div>
+    </div>
+    <div class="auth-card" id="auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</button>
+        <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+      <!-- LOGIN FORM -->
+      <div id="form-login">
+        <div class="auth-form-group">
+          <label class="auth-label">Email</label>
+          <input class="auth-input" type="email" id="login-email" placeholder="you@example.com">
+        </div>
+        <div class="auth-form-group">
+          <label class="auth-label">Password</label>
+          <input class="auth-input" type="password" id="login-pass" placeholder="••••••••">
+        </div>
+        <div class="auth-error" id="login-error"></div>
+        <button class="auth-btn" onclick="doLogin()">Sign In →</button>
+        <button class="auth-skip" onclick="showScreen('onboarding')">Continue without account</button>
+      </div>
+      <!-- REGISTER FORM -->
+      <div id="form-register" style="display:none">
+        <div class="auth-form-group">
+          <label class="auth-label">Full Name</label>
+          <input class="auth-input" type="text" id="reg-name" placeholder="Your full name">
+        </div>
+        <div class="auth-form-group">
+          <label class="auth-label">Email</label>
+          <input class="auth-input" type="email" id="reg-email" placeholder="you@example.com">
+        </div>
+        <div class="auth-form-group">
+          <label class="auth-label">Phone</label>
+          <input class="auth-input" type="tel" id="reg-phone" placeholder="+234 800 000 0000">
+        </div>
+        <div class="auth-form-group">
+          <label class="auth-label">Password</label>
+          <input class="auth-input" type="password" id="reg-pass" placeholder="Min 6 characters">
+        </div>
+        <div class="auth-error" id="reg-error"></div>
+        <button class="auth-btn" onclick="doRegister()">Create Account →</button>
+        <p class="auth-note">Your account is used to trace mosque submissions. You only need to sign in once.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ONBOARDING ══ -->
+  <div class="screen" id="screen-onboarding">
+    <div class="onboarding">
+      <div class="ob-hero">
+        <div class="ob-hero-overlay"></div>
+        <div class="ob-logo-wrap">
+          <div style="font-size:32px;font-weight:800;letter-spacing:-1px;color:white">🕌 MosqueMap</div>
+          <div style="font-size:13px;opacity:0.8;margin-top:4px;color:white">Your Islamic Companion</div>
+        </div>
+      </div>
+      <div class="ob-slides-wrap">
+        <div class="onboarding-slides">
+          <div class="onboarding-icon" id="ob-icon">🕌</div>
+          <div class="onboarding-title" id="ob-title">Find Mosques Near You</div>
+          <div class="onboarding-desc" id="ob-desc">Discover mosques within 50m to 1km — across all 36 states of Nigeria, with 22,000+ mosques in our database.</div>
+        </div>
+        <div class="onboarding-dots" style="justify-content:center;margin-bottom:24px">
+          <div class="dot active" id="dot-0"></div><div class="dot" id="dot-1"></div><div class="dot" id="dot-2"></div>
+        </div>
+        <div class="onboarding-btns">
+          <button class="ob-btn-primary" id="ob-next-btn" onclick="obNext()">Get Started</button>
+          <button class="ob-btn-ghost" onclick="showScreen('home')">Skip</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ HOME (MAP + LIST) ══ -->
+  <div class="screen" id="screen-home">
+    <div class="reminder-card">
+      <div class="reminder-icon">🕐</div>
+      <div class="reminder-text">
+        <div class="reminder-title">Next Prayer: Dhuhr</div>
+        <div class="reminder-subtitle" id="prayer-date">Monday, 30 March 2026</div>
+      </div>
+      <div><div class="reminder-time">12:30</div><div class="reminder-countdown">in 1h 24m</div></div>
+    </div>
+    <div class="prayer-bar">
+      <div class="prayer-item"><div class="prayer-name">Fajr</div><div class="prayer-time">5:14</div></div>
+      <div class="prayer-item"><div class="prayer-name">Sunrise</div><div class="prayer-time">6:31</div></div>
+      <div class="prayer-item active"><div class="prayer-name">Dhuhr</div><div class="prayer-time">12:30</div><div class="prayer-next">NEXT</div></div>
+      <div class="prayer-item"><div class="prayer-name">Asr</div><div class="prayer-time">15:48</div></div>
+      <div class="prayer-item"><div class="prayer-name">Maghrib</div><div class="prayer-time">18:42</div></div>
+      <div class="prayer-item"><div class="prayer-name">Isha</div><div class="prayer-time">19:58</div></div>
+    </div>
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" placeholder="Search mosque name, LGA, state..." oninput="onSearchInput(this.value)" id="home-search">
+        <button class="filter-btn" onclick="showScreen('search')">⚙️</button>
+      </div>
+    </div>
+    <div class="map-container" id="map-container">
+      <div id="leaflet-map"></div>
+      <div class="map-controls" style="z-index:500">
+        <button class="map-btn" onclick="zoomToUser()" title="Zoom to my location" id="locate-btn">📍</button>
+        <button class="map-btn" onclick="toggleSatellite()" title="Toggle layer" id="sat-btn">🛰️</button>
+        <button class="map-btn theme-toggle" title="Dark mode">🌙</button>
+      </div>
+      <div class="radius-bar" style="z-index:500">
+        <span class="radius-label">Radius:</span>
+        <div class="radius-chips">
+          <div class="radius-chip" onclick="setRadius(50,this)">50m</div>
+          <div class="radius-chip" onclick="setRadius(100,this)">100m</div>
+          <div class="radius-chip active" onclick="setRadius(200,this)">200m</div>
+          <div class="radius-chip" onclick="setRadius(500,this)">500m</div>
+          <div class="radius-chip" onclick="setRadius(1000,this)">1km</div>
+        </div>
+      </div>
+      <!-- Route info panel -->
+      <div class="route-panel" id="route-panel" style="display:none">
+        <div class="route-info">
+          <span class="route-icon">🚗</span>
+          <span id="route-dist">—</span>
+          <span style="color:var(--text-muted);margin:0 6px">·</span>
+          <span id="route-time">—</span>
+        </div>
+        <button class="route-close" onclick="clearRoute()">✕</button>
+      </div>
+    </div>
+    <div class="scroll-content">
+      <div class="section-header">
+        <span class="section-title">Nearby Mosques</span>
+        <span class="section-count" id="mosque-count">Loading...</span>
+      </div>
+      <div class="mosque-list" id="mosque-list">
+        <div class="loading-skeletons">
+          <div class="skeleton" style="height:80px;border-radius:12px;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:80px;border-radius:12px;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:80px;border-radius:12px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SEARCH ══ -->
+  <div class="screen" id="screen-search">
+    <div class="top-nav">
+      <div><div class="nav-title">Search Mosques</div><div class="nav-subtitle">22,379 mosques · Nigeria</div></div>
+    </div>
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" id="search-input" placeholder="Mosque name, LGA, or state..." oninput="onSearchInput(this.value)">
+      </div>
+    </div>
+    <div style="padding:8px 16px 4px;display:flex;gap:8px;overflow-x:auto;flex-shrink:0" id="state-chips"></div>
+    <div class="scroll-content">
+      <div class="section-header">
+        <span class="section-title">Results</span>
+        <span class="section-count" id="search-count">Type to search</span>
+      </div>
+      <div class="mosque-list" id="search-list">
+        <div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">Search for a mosque</div><div class="empty-desc">Type a name, LGA, or state above</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DETAIL ══ -->
+  <div class="screen" id="screen-detail">
+    <div class="top-nav">
+      <button class="nav-btn" onclick="goBack()">←</button>
+      <div style="flex:1"><div class="nav-title" id="detail-nav-title">Mosque Details</div></div>
+      <button class="fav-btn" id="detail-fav-btn" onclick="toggleFav(this)">🤍</button>
+      <button class="nav-btn" onclick="shareDetail()">↗️</button>
+    </div>
+    <div class="scroll-content">
+      <div class="detail-hero">
+        <div class="detail-mosque-icon">🕌</div>
+        <div class="detail-name" id="detail-name">Mosque</div>
+        <div class="detail-address" id="detail-address">📍 —</div>
+        <div class="detail-badges" id="detail-badges"></div>
+      </div>
+      <div class="detail-stats">
+        <div class="stat-box"><div class="stat-value" id="detail-distance">—</div><div class="stat-label">Distance</div></div>
+        <div class="stat-box"><div class="stat-value" id="detail-time">—</div><div class="stat-label">Drive Time</div></div>
+        <div class="stat-box"><div class="stat-value" id="detail-state">—</div><div class="stat-label">State</div></div>
+      </div>
+      <div class="action-btns">
+        <button class="action-btn primary" id="btn-directions" onclick="getDirections()">🗺️ Route</button>
+        <button class="action-btn secondary" onclick="showToast('Call feature coming soon')">📞 Call</button>
+        <button class="action-btn gold" onclick="showToast('Donation feature coming soon')">💛 Donate</button>
+      </div>
+      <div class="detail-section">
+        <div class="detail-section-title">Today's Prayer Times</div>
+        <div class="prayer-times-grid">
+          <div class="prayer-time-box"><div class="pt-name">Fajr</div><div class="pt-time">5:14</div></div>
+          <div class="prayer-time-box"><div class="pt-name">Dhuhr</div><div class="pt-time">12:30</div><div class="pt-next-label">▶ NEXT</div></div>
+          <div class="prayer-time-box next"><div class="pt-name">Asr</div><div class="pt-time">15:48</div></div>
+          <div class="prayer-time-box"><div class="pt-name">Maghrib</div><div class="pt-time">18:42</div></div>
+          <div class="prayer-time-box"><div class="pt-name">Isha</div><div class="pt-time">19:58</div></div>
+          <div class="prayer-time-box"><div class="pt-name">Jumu'ah</div><div class="pt-time">13:00</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="detail-section-title">Location Details</div>
+        <div id="detail-location-info" style="font-size:13px;color:var(--text-secondary);line-height:1.8"></div>
+      </div>
+      <div class="detail-section">
+        <div class="detail-section-title">Location Map</div>
+        <div id="detail-map" style="height:180px;border-radius:12px;overflow:hidden;"></div>
+      </div>
+      <div style="height:16px"></div>
+    </div>
+  </div>
+
+  <!-- ══ ADD MOSQUE ══ -->
+  <div class="screen" id="screen-add">
+    <div class="top-nav">
+      <button class="nav-btn" onclick="goBack()">←</button>
+      <div><div class="nav-title">Add a Mosque</div><div class="nav-subtitle">Help grow the community map</div></div>
+    </div>
+    <div class="scroll-content">
+      <div class="form-container">
+        <!-- Account required notice -->
+        <div id="add-auth-notice" style="display:none;background:#fffbeb;border-radius:10px;padding:12px 14px;border-left:4px solid #d97706;font-size:13px;color:#92400e;margin-bottom:4px">
+          ⚠️ You need an account to add mosques. <button onclick="showScreen('login')" style="background:none;border:none;color:#0D6E6E;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px">Sign in →</button>
+        </div>
+        <!-- Progress -->
+        <div style="display:flex;gap:6px;align-items:center;padding:4px 0">
+          <div style="flex:1;height:4px;background:var(--brand-teal);border-radius:2px"></div>
+          <div style="flex:1;height:4px;background:var(--brand-teal);border-radius:2px"></div>
+          <div style="flex:1;height:4px;background:var(--surface-secondary);border-radius:2px"></div>
+          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">Step 2 of 3</span>
+        </div>
+
+        <!-- Mosque Name (English) -->
+        <div class="form-section">
+          <label class="form-label">🕌 Mosque Name (English) *</label>
+          <input class="form-input" type="text" id="add-name-en" placeholder="e.g. Ansar-Ud-Deen Society Mosque" oninput="validateMosqueName(this)">
+          <div class="name-validation-msg" id="name-val-msg"></div>
+        </div>
+
+        <!-- Mosque Name (Arabic — optional) -->
+        <div class="form-section">
+          <label class="form-label">مسجد الاسم (Arabic Name — optional)</label>
+          <input class="form-input" type="text" id="add-name-ar" placeholder="اسم المسجد بالعربية" dir="auto" style="font-size:15px">
+        </div>
+
+        <!-- Location Map -->
+        <div class="form-section">
+          <label class="form-label">📍 Pin Exact Location *</label>
+          <div class="add-map-instructions">
+            <span>🎯</span> Tap the map to drop pin · Drag pin to exact position · Use 📍 to use your GPS location
+          </div>
+          <div id="add-map" style="height:240px;border-radius:12px;overflow:hidden;border:2px solid var(--brand-teal);"></div>
+          <div id="add-coords-display" style="font-size:11px;color:var(--text-muted);margin-top:6px;text-align:center">No location selected yet</div>
+        </div>
+
+        <div class="form-section">
+          <label class="form-label">🏙️ State</label>
+          <select class="form-input" id="add-state">
+            <option value="">Select state...</option>
+          </select>
+        </div>
+        <div class="form-section">
+          <label class="form-label">📞 Phone (optional)</label>
+          <input class="form-input" type="tel" id="add-phone" placeholder="+234 800 000 0000">
+        </div>
+        <div class="form-section">
+          <label class="form-label">✅ Facilities</label>
+          <div class="facilities-check">
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>💧</span>Wudu Area</label>
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>🚗</span>Parking</label>
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>👩</span>Women's Section</label>
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>♿</span>Wheelchair</label>
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>🏫</span>Islamic School</label>
+            <label class="check-item" onclick="this.classList.toggle('checked')"><span>📚</span>Library</label>
+          </div>
+        </div>
+        <div class="form-section">
+          <label class="form-label">📝 Notes (optional)</label>
+          <textarea class="form-textarea" id="add-notes" placeholder="Any useful information..."></textarea>
+        </div>
+        <button class="action-btn primary" style="width:100%;margin-top:8px" id="add-submit-btn" onclick="submitMosque()">Submit for Review →</button>
+        <p style="font-size:11px;color:var(--text-muted);text-align:center;line-height:1.5;margin-top:8px">Reviewed within 24–48 hours. Your account details are logged for accountability. 🙏</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ QIBLA ══ -->
+  <div class="screen" id="screen-qibla">
+    <div class="top-nav">
+      <div><div class="nav-title">Qibla Finder</div><div class="nav-subtitle">Direction to Al-Masjid Al-Haram</div></div>
+      <button class="nav-btn theme-toggle">🌙</button>
+    </div>
+    <div class="scroll-content">
+      <div class="qibla-container">
+        <div class="qibla-compass-wrap">
+          <div class="compass-ring">
+            <div class="compass-directions">
+              <div class="compass-dir n">N</div><div class="compass-dir s">S</div>
+              <div class="compass-dir e">E</div><div class="compass-dir w">W</div>
+            </div>
+            <div class="compass-inner">
+              <div class="qibla-arrow" id="qibla-arrow"></div>
+              <div class="compass-needle" id="compass-needle"><div class="needle-north"></div><div class="needle-south"></div></div>
+              <div class="compass-center"></div>
+            </div>
+          </div>
+        </div>
+        <div class="qibla-info">
+          <div class="qibla-degree" id="qibla-degree">67°</div>
+          <div class="qibla-label">Northeast — Direction to Mecca</div>
+          <div class="qibla-status"><span>✅</span><span>Face 67° NE from Lagos</span></div>
+        </div>
+        <div style="width:100%;background:var(--surface-secondary);border-radius:16px;padding:16px">
+          <div style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">Your Location</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text-muted)">City</span><span style="font-weight:600" id="qibla-city">Lagos, Nigeria</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text-muted)">Distance to Mecca</span><span style="font-weight:600">4,793 km</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text-muted)">Qibla Bearing</span><span style="font-weight:600;color:var(--brand-teal)">67.3° NE</span></div>
+          </div>
+        </div>
+        <button class="action-btn primary" style="width:100%" onclick="calibrateCompass()">🔄 Recalibrate Compass</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PROFILE ══ -->
+  <div class="screen" id="screen-profile">
+    <div class="profile-header">
+      <div class="avatar">👤</div>
+      <div class="profile-name" id="profile-name">Guest User</div>
+      <div class="profile-email" id="profile-email">Not signed in</div>
+      <div class="profile-stats">
+        <div class="p-stat"><div class="p-stat-val" id="p-favs">0</div><div class="p-stat-label">Favourites</div></div>
+        <div class="p-stat"><div class="p-stat-val" id="p-added">0</div><div class="p-stat-label">Added</div></div>
+        <div class="p-stat"><div class="p-stat-val">22k+</div><div class="p-stat-label">Mosques</div></div>
+      </div>
+    </div>
+    <div class="scroll-content">
+      <div class="menu-list">
+        <div class="menu-item" onclick="showScreen('login')"><span class="menu-icon">🔑</span><span id="menu-auth-label">Sign In / Create Account</span><span class="menu-arrow">›</span></div>
+        <div class="menu-separator"></div>
+        <div style="padding:12px 12px 4px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">My Mosques</div>
+        <div class="menu-item" onclick="showToast('Favourites coming soon')"><span class="menu-icon">❤️</span>Saved Favourites<span class="menu-badge" id="fav-badge">0</span></div>
+        <div class="menu-item" onclick="showToast('History coming soon')"><span class="menu-icon">🕐</span>Search History<span class="menu-arrow">›</span></div>
+        <div class="menu-item" onclick="showToast('Contributions coming soon')"><span class="menu-icon">🕌</span>My Contributions<span class="menu-badge" id="contrib-badge">0</span></div>
+        <div class="menu-separator"></div>
+        <div style="padding:12px 12px 4px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">Settings</div>
+        <div class="menu-item" onclick="showToast('Prayer reminders coming soon')"><span class="menu-icon">🔔</span>Prayer Reminders<span class="menu-arrow">›</span></div>
+        <div class="menu-item" onclick="window.toggleTheme()"><span class="menu-icon">🌙</span>Dark Mode<span class="menu-arrow">›</span></div>
+        <div class="menu-item" onclick="showToast('Language settings coming soon')"><span class="menu-icon">🌍</span>Language<span class="menu-arrow">›</span></div>
+        <div class="menu-separator"></div>
+        <div class="menu-item" style="color:#ef4444" id="menu-logout" onclick="doLogout()"><span class="menu-icon">🚪</span>Sign Out</div>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav" id="bottom-nav" style="display:none">
+    <button class="nav-item active" id="nav-home" onclick="showScreen('home')"><span class="nav-icon">🗺️</span><span>Map</span></button>
+    <button class="nav-item" id="nav-search" onclick="showScreen('search')"><span class="nav-icon">🔍</span><span>Search</span></button>
+    <button class="nav-add" onclick="showScreen('add')"><span style="font-size:22px">+</span><span class="nav-add-label">Add</span></button>
+    <button class="nav-item" id="nav-qibla" onclick="showScreen('qibla')"><span class="nav-icon">🧭</span><span>Qibla</span></button>
+    <button class="nav-item" id="nav-profile" onclick="showScreen('profile')"><span class="nav-icon">👤</span><span>Profile</span></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/theme.js"></script>
+<script src="js/dataset.js"></script>
+<script src="js/app.js"></script>
+<script>
+ if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+</body>
+</html>
